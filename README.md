@@ -1,2 +1,2 @@
-# simple_chat
-Simple Python chat
+# Simple Python chat
+Streamlit Python chat
