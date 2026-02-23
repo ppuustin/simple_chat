@@ -20,24 +20,16 @@ def list_files(fdir):
     paths = [os.path.join(fdir, fn) for fn in next(os.walk(fdir))[2]]
     return paths
 
-def match(query):
-    props = get_props()
-    vdir, tdir = props['vdir'], props['tdir']
-    N = props['top_n']
-    
-    client = EmbeddingProvider()
-    qvec = client.get_embeddings(query)
-    qvec = np.array(qvec, dtype=float)
-    #qvec = None
-
+def ranked_items(vdir, qvec):
     cosines = {}
     for f in list_files(vdir):
         vec = np.load(f)
         cosine = np.dot(qvec, vec) / (norm(qvec) * norm(vec))
         cosines[f] = cosine
 
-    cosines = {k: v for k, v in sorted(cosines.items(), key=lambda item: item[1], reverse=True)}
-    
+    return {k: v for k, v in sorted(cosines.items(), key=lambda item: item[1], reverse=True)}
+
+def build_ctx(cosines, vdir, tdir, N):
     context = []
     for c in list(cosines.items())[:N]:
         print(c[0], c[1])
@@ -46,6 +38,24 @@ def match(query):
             txt = f.read()
             context.append(txt)
     return context
+
+def match(query):
+    props = get_props()
+    vdir, tdir = props['vdir'], props['tdir']
+    N = props['top_n']
+    
+    fquery = 'qfile.npy'
+    if os.path.isfile(fquery):
+        qvec = np.load(fquery)
+    else:
+        client = EmbeddingProvider()
+        qvec = client.get_embeddings(query)
+        qvec = np.array(qvec, dtype=float)
+        np.save(fquery, qvec)
+
+    cosines = ranked_items(vdir, qvec)
+
+    return build_ctx(cosines, vdir, tdir, N)
 
 def index_file(client, ddir, f, vfile, tfile, min_len):
     reader = PdfReader(ddir + f)
@@ -61,7 +71,7 @@ def index_file(client, ddir, f, vfile, tfile, min_len):
             with open(tfile.format(f, index), 'w') as output:
                 output.write(text)
 
-def main():
+def index_files():
     props = get_props()
     vfile, tfile = props['vfile'], props['tfile']    
     ddir, min_len = props['ddir'], props['min_len']    
@@ -73,5 +83,5 @@ def main():
         index_file(client, ddir, f, vfile, tfile, min_len)
 
 if __name__=="__main__":
-   main()
-   #match('What are the companys values?')
+   #index_files()
+   match('What are the companys values?')
